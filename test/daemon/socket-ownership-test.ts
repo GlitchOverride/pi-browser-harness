@@ -11,6 +11,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { createIpcServer, isDaemonAlreadyRunning, type IpcServer } from "../../src/daemon/server";
 import { probeSocket, startupLockPath } from "../../src/daemon/socket-claim";
 import { isDaemonRunning } from "../../src/daemon/spawn";
+import { createHandoffStore } from "../../src/daemon/handoff-store";
 import { createDaemon } from "../../src/daemon/index";
 import { createCdpBridge } from "../../src/daemon/bridge";
 import { cdpError } from "../../src/cdp/errors";
@@ -291,6 +292,7 @@ describe("daemon process when another daemon owns the socket", { skip: SKIP }, (
         connectTimeoutMs: 50,
       });
       const daemon = createDaemon({
+        handoffStore: createHandoffStore(`${socketPath}.handoff`),
         ipcServer: createIpcServer({ socketPath }),
         cdpBridge: { ...bridge, start: () => { bridgeStarted = true; return bridge.start(); } },
         exit: (code) => { exits.push(code); },

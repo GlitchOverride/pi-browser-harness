@@ -137,9 +137,10 @@ export const snapshotTool = defineBrowserTool({
     const rawNodes = axRes.data.nodes;
 
     const piRes = fromClient(await client.pageInfo(), "pageInfo");
-    if (!piRes.success) return piRes;
-    const pageUrl = piRes.data.kind === "dialog" ? "" : piRes.data.url;
-    const pageTitle = piRes.data.kind === "dialog" ? "" : piRes.data.title;
+    const handoffRead = !piRes.success && piRes.error.message.includes("Browser handoff active:");
+    if (!piRes.success && !handoffRead) return piRes;
+    const pageUrl = piRes.success && piRes.data.kind === "page" ? piRes.data.url : "";
+    const pageTitle = piRes.success && piRes.data.kind === "page" ? piRes.data.title : "";
 
     // Every element gets a ref, so a tool or a recipe can reach one the shown outline cut off; maxNodes limits
     // only what is shown.
@@ -155,7 +156,7 @@ export const snapshotTool = defineBrowserTool({
       refMap.set(ref, backendId);
     });
 
-    if (targets.length > 0) {
+    if (targets.length > 0 && !handoffRead) {
       // Geometry and live values are best-effort decoration: whatever lands inside the budget is kept, the rest is omitted.
       const deadline = deadlineSignal(BOX_BUDGET_MS, signal);
       const visible = targets.filter(({ node }) => shown.has(node));
@@ -183,7 +184,7 @@ export const snapshotTool = defineBrowserTool({
     const text = (args.format ?? "outline") === "outline" ? renderOutline(slim) : JSON.stringify(stripInternals(slim), null, 2);
     const trunc = await applyTruncation(text, "snapshot");
 
-    const shotPath = args.includeScreenshot ? await captureJpeg(client) : undefined;
+    const shotPath = args.includeScreenshot && !handoffRead ? await captureJpeg(client) : undefined;
 
     const details: SnapshotDetails = {
       nodeCount: countNodes(slim),

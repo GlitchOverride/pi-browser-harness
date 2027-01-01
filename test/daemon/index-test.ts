@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { createHandoffStore } from "../../src/daemon/handoff-store";
 import { createDaemon, type Daemon } from "../../src/daemon/index";
 import { createIpcServer, type IpcServer } from "../../src/daemon/server";
 import { createCdpBridge, type CdpBridge } from "../../src/daemon/bridge";
@@ -52,6 +53,7 @@ const startDaemon = async (idleTimeoutMs: number): Promise<Harness> => {
   const exits: number[] = [];
   const logged: string[] = [];
   const daemon = createDaemon({
+      handoffStore: createHandoffStore(join(dir, "handoff.lock")),
     ipcServer,
     cdpBridge: spiedBridge,
     idleTimeoutMs,
@@ -237,6 +239,7 @@ describe("createDaemon (ipc server + cdp bridge)", { skip: SKIP }, () => {
     });
     const spiedBridge: CdpBridge = { ...bridge, start: () => { bridgeStarted = true; return bridge.start(); } };
     const daemon = createDaemon({
+      handoffStore: createHandoffStore(join(dir, "handoff.lock")),
       // The parent directory of the socket does not exist, so listen() rejects.
       ipcServer: createIpcServer({ socketPath: join(dir, "missing", "d.sock") }),
       cdpBridge: spiedBridge,
