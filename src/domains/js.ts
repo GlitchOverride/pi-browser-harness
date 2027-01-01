@@ -315,9 +315,14 @@ export const runScriptTool = defineBrowserTool({
       });
     }
     runningScripts.set(key, Date.now());
+    let admitted = false;
     try {
+      const admission = await ctx.client.transport().request("Daemon.unsafeBegin", {});
+      if (!admission.success) return err({ kind: "invalid_state", message: admission.error.message });
+      admitted = true;
       return await executeScript(args, ctx);
     } finally {
+      if (admitted) await ctx.client.transport().request("Daemon.unsafeEnd", {});
       runningScripts.delete(key);
     }
   },

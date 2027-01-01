@@ -57,9 +57,9 @@ describe("browser harness extension", () => {
     const commandsAfterFirst = pi.commands.length;
     await pi.emit("session_start", { type: "session_start" }, fakeCtx().ctx);
     assert.equal(pi.tools.length, toolsAfterFirst, "tools were re-registered");
-    // registerSetupCommand / registerProfileCommand / registerRecipeCommand run on every session_start; pi replaces a
+    // Setup, recovery, profile and recipe commands register on every session_start; pi replaces a
     // command registered under the same name, so this documents what reaches pi rather than guarding it.
-    assert.equal(pi.commands.length, commandsAfterFirst + 3);
+    assert.equal(pi.commands.length, commandsAfterFirst + 4);
   });
 
   test("registers the namespace and debug-click flags at load", () => {
@@ -70,12 +70,12 @@ describe("browser harness extension", () => {
     ]);
   });
 
-  test("registers the background, status and reload commands at load, and setup/profile/recipe only once a session starts", async () => {
+  test("registers the background, status and reload commands at load, and setup/recovery/profile/recipe only once a session starts", async () => {
     const pi = load();
     assert.deepEqual(pi.commands.map((c) => c.name), ["browser-background", "browser-status", "browser-reload-daemon"]);
     for (const c of pi.commands) assert.ok(c.description, `${c.name} has no description`);
     await pi.emit("session_start", { type: "session_start" }, fakeCtx().ctx);
-    assert.deepEqual(pi.commands.map((c) => c.name), ["browser-background", "browser-status", "browser-reload-daemon", "browser-setup", "browser-profile", "browser-recipe"]);
+    assert.deepEqual(pi.commands.map((c) => c.name), ["browser-background", "browser-status", "browser-reload-daemon", "browser-setup", "browser-recover", "browser-profile", "browser-recipe"]);
   });
 
   test("subscribes to the session lifecycle, agent start and the agent prompt", () => {

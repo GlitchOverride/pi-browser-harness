@@ -66,6 +66,7 @@ Generated from `src/registry.ts` by `npm run gen:skill`; do not edit by hand.
 | `browser_go_back` | serialized | Go back one page |
 | `browser_go_forward` | serialized | Go forward one page |
 | `browser_handle_dialog` | serialized | Accept or dismiss a JS dialog |
+| `browser_handoff` | parallel | browser_handoff |
 | `browser_http_get` | parallel | HTTP GET (outside browser; for APIs/static pages) |
 | `browser_list_tabs` | parallel | List browser tabs |
 | `browser_navigate` | serialized | Navigate to a URL |
@@ -88,6 +89,7 @@ Generated from `src/registry.ts` by `npm run gen:skill`; do not edit by hand.
 | `browser_setup` | parallel | Initialize browser connection |
 | `browser_snapshot` | parallel | Get accessibility-tree snapshot with stable element refs (default for page inspection) |
 | `browser_switch_tab` | serialized | Switch tabs |
+| `browser_takeover` | parallel | browser_takeover |
 | `browser_type` | serialized | Type text into a field by ref (preferred), selector, or the focused element |
 | `browser_upload_file` | serialized | Upload a file to a file input by ref (preferred) or selector |
 | `browser_viewport_resize` | serialized | Resize the viewport (responsive testing) |

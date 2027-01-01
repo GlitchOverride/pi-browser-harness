@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@mariozechner/pi-coding-agent";
 import { type BrowserClient, type BrowserClientOptions, createBrowserClient } from "./client";
 import { getBrowserSystemPrompt } from "./prompt";
+import { registerRecoveryCommand } from "./recovery";
 import { registerSetupCommand } from "./setup";
 import { registerProfileCommand } from "./profile/command";
 import { registerBackgroundCommand } from "./background";
@@ -195,6 +196,7 @@ export const createExtension = (deps: ExtensionDeps = {}): ((pi: ExtensionAPI) =
 
     harnessRegistry.register(pi, client);
     registerSetupCommand(pi, client);
+    registerRecoveryCommand(pi, client);
     registerProfileCommand(pi, client);
     registerRecipeCommand(pi, client);
   });

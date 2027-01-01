@@ -21,6 +21,7 @@ import { clearHeadersTool, setHeadersTool } from "./domains/headers";
 import { consoleTool } from "./domains/console";
 import { snapshotTool } from "./domains/snapshot";
 import { executeJsTool, runScriptTool } from "./domains/js";
+import { handoffTool, takeoverTool } from "./domains/handoff";
 import { setupTool } from "./domains/setup";
 import { webSearchTool } from "./domains/search/web-search";
 import { readPageTool } from "./domains/readpage/read-page";
@@ -29,6 +30,8 @@ import { runRecipeTool } from "./recipes/run-tool";
 
 export const ALL_TOOLS: ReadonlyArray<BrowserTool> = [
   setupTool,
+  handoffTool,
+  takeoverTool,
   clickTool,
   typeTool,
   fillFormTool,

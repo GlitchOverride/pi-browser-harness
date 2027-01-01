@@ -1,11 +1,14 @@
 import { createIpcServer, isDaemonAlreadyRunning, type IpcServer } from "./server";
 import { createCdpBridge, type CdpBridge, type SendToClient } from "./bridge";
+import { createHandoffStore } from "./handoff-store";
+import { createHandoffGate, BLOCKED_MESSAGE } from "./handoff-gate";
 import { DAEMON_IDLE_TIMEOUT_MS } from "./protocol";
 
 export type DaemonDeps = {
   readonly ipcServer?: IpcServer;
   readonly cdpBridge?: CdpBridge;
   readonly idleTimeoutMs?: number;
+  readonly handoffStore?: ReturnType<typeof createHandoffStore>;
   // Ends the process once shutdown has released the socket and the Chrome connection.
   readonly exit?: (code: number) => void;
   // One line per lifecycle event; defaults to the process's stdout.
@@ -34,6 +37,11 @@ export const createDaemon = (deps: DaemonDeps = {}): Daemon => {
   const exit = deps.exit ?? ((code: number): void => { process.exit(code); });
   const log = deps.log ?? ((line: string): void => { console.log(`${LOG_PREFIX} ${line}`); });
 
+  const statePath = process.env["PI_BROWSER_HANDOFF_STATE"];
+  if (!statePath && !deps.handoffStore) throw new Error("PI_BROWSER_HANDOFF_STATE is required for the isolated handoff daemon");
+  const store = deps.handoffStore ?? createHandoffStore(statePath ?? "");
+  const gate = createHandoffGate(store);
+  const unsafeScripts = new Map<string, (failure?: boolean) => void>();
   let idleTimer: ReturnType<typeof setTimeout> | null = null;
   let stopping: Promise<void> | null = null;
 
@@ -54,7 +62,7 @@ export const createDaemon = (deps: DaemonDeps = {}): Daemon => {
 
   const resetIdleTimer = (): void => {
     cancelIdleTimer();
-    if (ipcServer.clientCount() === 0) {
+    if (ipcServer.clientCount() === 0 && gate.status() === "open") {
       idleTimer = setTimeout(() => {
         idleTimer = null;
         log(`Idle timeout — no clients for ${idleTimeoutMs / 60000} minutes. Shutting down.`);
@@ -67,11 +75,56 @@ export const createDaemon = (deps: DaemonDeps = {}): Daemon => {
     // Control messages (register/deregister) are consumed by the server itself.
     if (msg.type !== "request") return;
 
+    const reply = (result: unknown, error?: string): void => {
+      ipcServer.send(client.id, error
+        ? { type: "response", id: msg.id, error: { code: -32000, message: error } }
+        : { type: "response", id: msg.id, result });
+    };
+    if (msg.method === "Daemon.unsafeBegin") {
+      if (unsafeScripts.has(client.id)) { reply(null, "unsafe script already active"); return; }
+      const done = gate.admit("UnsafeScript");
+      if (!done) { reply(null, BLOCKED_MESSAGE); return; }
+      unsafeScripts.set(client.id, done);
+      reply({ admitted: true });
+      return;
+    }
+    if (msg.method === "Daemon.unsafeEnd") {
+      const done = unsafeScripts.get(client.id);
+      if (!done) { reply(null, "no unsafe script active"); return; }
+      unsafeScripts.delete(client.id);
+      // A script has unrestricted Node access and may have left work running.
+      done(true);
+      reply({ ended: true });
+      return;
+    }
+    if (msg.method === "Daemon.handoff") {
+      void gate.handoff().then(
+        () => { reply({ phase: gate.status() }); },
+        (error: unknown) => { reply(null, error instanceof Error ? error.message : String(error)); },
+      );
+      return;
+    }
+    if (msg.method === "Daemon.recover") {
+      try { gate.recover(); reply({ phase: gate.status() }); }
+      catch (e) { reply(null, e instanceof Error ? e.message : String(e)); }
+      return;
+    }
+    if (msg.method === "Daemon.takeover") {
+      try { gate.takeover(); reply({ phase: gate.status() }); }
+      catch (e) { reply(null, e instanceof Error ? e.message : String(e)); }
+      return;
+    }
+    if (msg.method === "Daemon.handoffStatus") { reply({ phase: gate.status() }); return; }
+    const done = gate.admit(msg.method);
+    if (!done) { reply(null, BLOCKED_MESSAGE); return; }
     const send: SendToClient = (cid, resp) => {
+      if (resp.type === "response") done(Boolean(resp.error));
       ipcServer.send(cid, resp);
     };
-
-    void cdpBridge.handleRequest(msg, client.id, send);
+    void cdpBridge.handleRequest(msg, client.id, send).catch(() => {
+      done(true);
+      reply(null, "daemon request failed");
+    });
   });
 
   cdpBridge.onEvent((event, targetClientIds) => {
